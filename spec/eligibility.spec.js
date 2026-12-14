@@ -11,6 +11,7 @@ const cases = [true, false]; // iFrame
 const PAGE_URL = "http://127.0.0.1:3000/puppeteer-eligibility.html";
 const PAGE_DID = "00000000-0000-4000-8000-000000000001";
 const IFRAME_DID = "00000000-0000-4000-8000-000000000002";
+const COOKIE_DID = "00000000-0000-4000-8000-000000000003";
 
 describe.each(cases)("Sampler eligibility - iFrame: %s", (iFrame) => {
   let page;
@@ -30,7 +31,17 @@ describe.each(cases)("Sampler eligibility - iFrame: %s", (iFrame) => {
     await page.browser().close();
   }, 20000);
 
-  async function load({ pageDid, iframeDid, sampler = true } = {}) {
+  async function load({ pageDid, iframeDid, cookieDid, sampler = true } = {}) {
+    if (cookieDid) {
+      // SameSite=None, so the session server's cookie goes with the page's cross-site request.
+      await page.setCookie({
+        name: "di",
+        value: cookieDid,
+        url: "http://localhost:3000",
+        sameSite: "None",
+        secure: true,
+      });
+    }
     await page.evaluateOnNewDocument(
       (pageDid, iframeDid, sampler) => {
         if (window.top !== window) {
@@ -80,6 +91,20 @@ describe.each(cases)("Sampler eligibility - iFrame: %s", (iFrame) => {
     await page.waitForFunction(() => window.__checkEligibilityCalls.length > 0, { timeout: 3000 });
 
     expect(await checkEligibilityCalls()).toEqual([""]);
+  }, 20000);
+
+  it("should hand the device ID from the session server's cookie when none is stored", async () => {
+    await load({ cookieDid: COOKIE_DID });
+    await page.waitForFunction(() => window.__checkEligibilityCalls.length > 0, { timeout: 3000 });
+
+    expect(await checkEligibilityCalls()).toEqual([COOKIE_DID]);
+  }, 20000);
+
+  it("should prefer the stored device ID over the session server's cookie", async () => {
+    await load({ pageDid: PAGE_DID, iframeDid: IFRAME_DID, cookieDid: COOKIE_DID });
+    await page.waitForFunction(() => window.__checkEligibilityCalls.length > 0, { timeout: 3000 });
+
+    expect(await checkEligibilityCalls()).toEqual([iFrame ? IFRAME_DID : PAGE_DID]);
   }, 20000);
 
   it("should not fail without a sampler", async () => {

@@ -4,9 +4,10 @@
  *
  * The sampler loads this for a device that is not in the sample, so tracking is not running.
  * It reads the device ID tracking stored on an earlier load, from where tracking keeps it, and
- * hands it to the sampler, which checks it against its list of eligible devices. Without one it
- * hands over '', so the sampler need not ask again: a device tracking never ran on cannot be on
- * the list. It never creates a device ID.
+ * hands it to the sampler, which checks it against its list of eligible devices. Where
+ * localStorage holds none, it hands over the ID the session server knows from its cookie, as
+ * tracking falls back to that too. Without either it hands over '', so the sampler need not ask
+ * again: a device tracking never ran on cannot be on the list. It never creates a device ID.
  */
 (function () {
   // ============================================================================
@@ -52,7 +53,10 @@
 
   var CONSTANTS = {
     SESSION_SERVER_URL: '{{SESSION_SERVER_URL}}',
-    SESSION_SERVER_HOST: '{{SESSION_SERVER_HOST}}'
+    SESSION_SERVER_HOST: '{{SESSION_SERVER_HOST}}',
+    // From the session server's cookie, '' without one. Some TVs (a 2013 TechniSat with Opera
+    // Presto 2.9) keep the cookie but not localStorage across app starts.
+    COOKIE_DEVICE_ID: '{{DEVICE_ID}}'
   };
 
   // User agents that don't support iframe mode. Must match iframe-loader.js, which decides
@@ -70,7 +74,7 @@
     try {
       var sampler = window.__tvi_sampler;
       if (!sampler || typeof sampler._checkEligibility !== 'function') return;
-      sampler._checkEligibility(deviceId || '');
+      sampler._checkEligibility(deviceId || CONSTANTS.COOKIE_DEVICE_ID || '');
     } catch (e) {
       // Silent fail
     }

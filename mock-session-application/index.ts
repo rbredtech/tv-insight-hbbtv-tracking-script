@@ -174,12 +174,17 @@ app.get("/puppeteer-eligibility.html", (_req, res) => {
   res.send(content);
 });
 
-app.get("/eligibility.js", (_req, res) => {
+// Like the session server: the device ID from its cookie. The session server fills it only with
+// consent; this mock leaves that out, since other specs change CONSENT while these run.
+app.get("/eligibility.js", (req, res) => {
   res.setHeader("Content-Type", "text/javascript");
+  res.setHeader("Cache-Control", "no-store");
 
+  const cookieDid = /(?:^|;\s*)di=([^;]*)/.exec(req.headers.cookie || "");
   const templatePath = getTemplatePath("eligibility.js");
   const values = replaceValuePlaceholders(TEMPLATE_VARIABLES, {
     TARGET_SESSION_URL: `http://localhost:${SERVER_PORT}`,
+    DEVICE_ID: cookieDid ? cookieDid[1] : "",
   });
   const content = replaceTemplatePlaceholders(templatePath, values);
 
